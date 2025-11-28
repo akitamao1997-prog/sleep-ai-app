@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>睡眠導入アプリ</title>
+    
+    <link rel="stylesheet" href="style.css?v=28.1">
+    <link rel="manifest" href="manifest.json">
+    
+    <meta name="theme-color" content="#1DB954">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="睡眠AI">
+    <link rel="apple-touch-icon" href="icons/icon-192x192.png">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <h1 data-i18n="app_title">睡眠AI</h1>
+            <select id="language-select" class="lang-picker">
+                <option value="ja">🇯🇵 日本語</option>
+                <option value="en">🇺🇸 English</option>
+                <option value="zh">🇨🇳 中文</option>
+                <option value="ko">🇰🇷 한국어</option>
+                <option value="es">🇪🇸 Español</option>
+                <option value="fr">🇫🇷 Français</option>
+                <option value="de">🇩🇪 Deutsch</option>
+                <option value="pt">🇧🇷 Português</option>
+            </select>
+        </header>
+
+        <main id="page-player" class="page-content active">
+            <div class="player-container">
+                <h2 id="track-title" data-i18n="select_bgm_msg">BGMを選択してください</h2>
+                <div class="recommendation-ui">
+                    <div class="select-group">
+                        <label for="mood-select" data-i18n="mood_label">今の気分は？</label>
+                        <select id="mood-select">
+                            <option value="calm" data-i18n="mood_calm">リラックス</option>
+                            <option value="anxious" data-i18n="mood_anxious">ちょっと不安</option>
+                            <option value="tired" data-i18n="mood_tired">疲れている</option>
+                        </select>
+                    </div>
+                    <div class="select-group">
+                        <label for="goal-select" data-i18n="goal_label">目的は？</label>
+                        <select id="goal-select">
+                            <option value="deep-sleep" data-i18n="goal_deep">深く眠りたい</option>
+                            <option value="quick-nap" data-i18n="goal_nap">仮眠したい</option>
+                            <option value="meditation" data-i18n="goal_meditation">瞑想したい</option>
+                        </select>
+                    </div>
+                    <button id="recommend-button" class="control-button" data-i18n="btn_ai_recommend">
+                        AIにBGMを選んでもらう
+                    </button>
+                </div>
+
+                <p id="ai-recommendation-reason" class="ai-reason"></p>
+                
+                <div class="sleep-timer-group">
+                    <label for="sleep-timer-select" data-i18n="timer_label">スリープタイマー</label>
+                    <select id="sleep-timer-select">
+                        <option value="0" data-i18n="timer_off">OFF</option>
+                        <option value="900" data-i18n="timer_15">15 分</option>
+                        <option value="1800" data-i18n="timer_30">30 分</option>
+                        <option value="3600" data-i18n="timer_60">60 分</option>
+                    </select>
+                </div>
+
+                <div class="controls-container">
+                    <button id="play-pause-button" class="control-button" data-i18n="play_btn">再生</button>
+                    <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.5">
+                </div>
+            </div>
+            <button id="nav-to-library" class="nav-button-large" data-i18n="btn_select_bgm">
+                BGMを選ぶ
+            </button>
+        </main>
+        <main id="page-analysis" class="page-content">
+            <div id="alarm-list-container">
+                <h2 data-i18n="alarm_list_title">アラームリスト</h2>
+                <div id="alarm-list"></div>
+            </div>
+            <button id="show-alarm-editor-button" class="fab">+</button>
+        </main>
+
+        <main id="page-log" class="page-content">
+            <div id="sleep-start-view" class="sleep-view-container active">
+                <div class="sleep-container">
+                    <h2 data-i18n="sleep_record_title">睡眠時間の記録</h2>
+                    <div class="sleep-controls">
+                        <button id="start-sleep-button" class="control-button" data-i18n="btn_sleep">寝る</button>
+                    </div>
+                    <div id="sleep-duration-display" class="sleep-result">
+                        <p data-i18n="msg_sleep_guide">「寝る」ボタンを押して計測を開始します。</p>
+                    </div>
+                </div>
+            </div>
+            <div id="sleep-tracking-view" class="sleep-view-container">
+                <div class="sleep-container tracking-active">
+                    <p class="tracking-message">Zzz...</p>
+                    <div id="sleep-timer-display" class="sleep-timer">00:00:00</div>
+                    <div class="sleep-controls">
+                        <button id="end-sleep-button" class="control-button stop-sleep" data-i18n="btn_wake">
+                            起きる
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="divider">
+
+            <div id="analytics-container">
+                <h2 data-i18n="analysis_title">睡眠の分析</h2>
+                <div class="chart-container">
+                    <h3 data-i18n="graph_trend">睡眠の推移 (最新14件)</h3>
+                    <canvas id="sleep-trends-chart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <h3 data-i18n="graph_weekly">曜日ごとの平均睡眠時間</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="weekly-average-chart"></canvas>
+                    </div>
+                </div>
+                <div id="bgm-ranking-container" class="chart-container">
+                    <h3 data-i18n="ranking_title">よく眠れたBGM (Top 3)</h3>
+                    <ol id="bgm-ranking-list"></ol>
+                </div>
+            </div>
+
+            <div id="calendar-view-container">
+                <div class="calendar-header">
+                    <button id="calendar-prev-month" class="control-button small">&lt;</button>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <h2 id="calendar-month-year"></h2>
+                        <button id="calendar-report-button" class="control-button small" style="background-color: #1DB954;">📊</button>
+                    </div>
+                    <button id="calendar-next-month" class="control-button small">&gt;</button>
+                </div>
+                <div class="calendar-grid-header">
+                    <div data-i18n="day_sun">日</div>
+                    <div data-i18n="day_mon">月</div>
+                    <div data-i18n="day_tue">火</div>
+                    <div data-i18n="day_wed">水</div>
+                    <div data-i18n="day_thu">木</div>
+                    <div data-i18n="day_fri">金</div>
+                    <div data-i18n="day_sat">土</div>
+                </div>
+                <div id="calendar-grid-body" class="calendar-grid-body"></div>
+            </div>
+
+            <div id="log-history-container">
+                <div class="log-header">
+                    <h2 data-i18n="log_title">睡眠ログ</h2>
+                    <button id="delete-all-logs-button" class="control-button cancel" data-i18n="btn_reset_log">
+                        全ログをリセット
+                    </button>
+                </div>
+                <div id="log-list"></div>
+            </div>
+        </main>
+
+        <main id="page-library" class="page-content">
+            <input type="file" id="custom-bgm-input" accept="audio/*" style="display: none;">
+            <button id="add-custom-bgm-button" class="nav-button-large add-bgm" data-i18n="btn_add_music">
+                + 自分の曲を追加
+            </button>
+
+            <div class="bgm-list-header">
+                <h2 data-i18n="library_title">BGMを選ぶ</h2>
+                <button id="edit-bgm-list-button" class="control-button small" data-i18n="btn_edit">編集</button>
+            </div>
+
+            <div class="bgm-list"></div>
+            <button id="nav-to-player-from-library" class="nav-button-large" data-i18n="btn_back_player">
+                プレーヤーに戻る
+            </button>
+        </main>
+
+        <nav class="bottom-nav">
+            <button id="nav-tab-player" class="nav-tab-item active">
+                <span data-i18n="tab_player">プレーヤー</span>
+            </button>
+            <button id="nav-tab-analysis" class="nav-tab-item">
+                <span data-i18n="tab_alarm">目覚まし</span>
+            </button>
+            <button id="nav-tab-log" class="nav-tab-item">
+                <span data-i18n="tab_log">ログ</span>
+            </button>
+        </nav>
+    </div>
+
+    <audio id="bgm-player" loop></audio>
+    <audio id="alarm-player" src="sounds/alarm.mp3" loop></audio>
+
+    <div id="alarm-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>アラーム</h2>
+            <p class="alarm-modal-time-display" id="alarm-modal-time">00:00</p>
+            <p>時間です！</p>
+            <div class="modal-buttons">
+                <button id="snooze-alarm-button" class="control-button snooze">
+                    スヌーズ (5分後)
+                </button>
+                <button id="stop-alarm-button" class="control-button stop">
+                    ストップ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="mission-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>ミッション</h2>
+            <p>アラームを停止するには、計算に正解してください。</p>
+            <p id="mission-question" class="mission-question-text">5 + 3 = ?</p>
+            <input type="number" id="mission-answer" class="mission-answer-input" placeholder="答えを入力">
+            <div class="modal-buttons">
+                <button id="mission-submit-button" class="control-button snooze">
+                    回答する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="shake-mission-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>シェイクミッション</h2>
+            <p>アラームを停止するには、スマホを振ってください！</p>
+            <div id="shake-count-display" class="shake-count-text">
+                残り <span id="shake-count-number">30</span> 回
+            </div>
+            <p class="shake-mission-note">(アラームは鳴り続けます)</p>
+        </div>
+    </div>
+
+    <div id="qr-scanner-modal" class="modal-overlay qr-modal">
+        <div class="modal-content qr-modal-content">
+            <h2 id="qr-scanner-title">QRコードスキャン</h2>
+            <p id="qr-message-display" class="qr-message">カメラを起動中...</p>
+            <div id="qr-video-container">
+                <video id="qr-scanner-video" playsinline></video>
+                <div class="qr-viewfinder"></div>
+                <canvas id="qr-scanner-canvas" style="display: none;"></canvas>
+            </div>
+            <div class="modal-buttons">
+                <button id="qr-cancel-button" class="control-button cancel">
+                    キャンセル
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="color-mission-modal" class="modal-overlay qr-modal">
+        <div class="modal-content qr-modal-content">
+            <h2>カラーハント</h2>
+            <p>指定された色を探してカメラにかざしてください！</p>
+            <div id="color-target-display" class="color-target-box">
+                <span id="color-target-name">赤 (Red)</span>
+            </div>
+            <div id="color-video-container" class="color-video-wrapper">
+                <video id="color-scanner-video" playsinline autoplay muted></video>
+                <canvas id="color-scanner-canvas" style="display: none;"></canvas>
+                <div class="color-scan-area"></div>
+            </div>
+            <p id="color-message-display" class="qr-message">色を認識中...</p>
+        </div>
+    </div>
+
+    <div id="typing-mission-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>タイピング</h2>
+            <p>下の文字を一字一句間違えずに打ってください。</p>
+            <div id="typing-target-text" class="typing-text-display">
+                早起きは三文の徳
+            </div>
+            <input type="text" id="typing-input" class="mission-answer-input" placeholder="ここに入力" autocomplete="off">
+            <div class="modal-buttons">
+                <button id="typing-submit-button" class="control-button snooze">
+                    決定
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="mash-mission-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>連打ダッシュ！</h2>
+            <p>制限時間内にボタンを連打しろ！</p>
+            <div class="mash-info">
+                <div class="mash-timer">残り <span id="mash-timer-val">10</span>秒</div>
+                <div class="mash-count">あと <span id="mash-count-val">50</span>回</div>
+            </div>
+            <button id="mash-button" class="mash-action-btn">PUSH!</button>
+        </div>
+    </div>
+
+    <div id="memory-mission-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>記憶力パネル</h2>
+            <p id="memory-msg">光る順番を覚えてください...</p>
+            <div class="memory-grid" id="memory-grid">
+                </div>
+        </div>
+    </div>
+
+    <div id="alarm-editor-page" class="page-content-editor" data-editing-id="">
+        <div class="editor-header">
+            <button id="cancel-alarm-button" class="control-button cancel" data-i18n="btn_cancel">
+                キャンセル
+            </button>
+            <h2 class="editor-title" data-i18n="editor_title_edit">アラームを編集</h2>
+            <button id="save-alarm-button" class="control-button save" data-i18n="btn_save">
+                保存
+            </button>
+        </div>
+
+        <div class="editor-content">
+            <input type="time" id="editor-alarm-time" class="time-picker-large">
+            
+            <div class="setting-group">
+                <h3 data-i18n="label_repeat">繰り返し</h3>
+                <select id="editor-alarm-type">
+                    <option value="one-time" data-i18n="opt_once">一回限り</option>
+                    <option value="daily" data-i18n="opt_daily">毎日</option>
+                    <option value="custom" data-i18n="opt_custom">曜日指定</option>
+                </select>
+                <div id="editor-day-picker">
+                    <button class="day-toggle" data-day="0">日</button>
+                    <button class="day-toggle" data-day="1">月</button>
+                    <button class="day-toggle" data-day="2">火</button>
+                    <button class="day-toggle" data-day="3">水</button>
+                    <button class="day-toggle" data-day="4">木</button>
+                    <button class="day-toggle" data-day="5">金</button>
+                    <button class="day-toggle" data-day="6">土</button>
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <h3 data-i18n="label_snooze_int">スヌーズ間隔</h3>
+                <div id="snooze-interval-picker" class="vertical-picker">
+                    <button class="interval-button active" data-value="1" data-i18n="min_1">1分</button>
+                    <button class="interval-button" data-value="3" data-i18n="min_3">3分</button>
+                    <button class="interval-button" data-value="5" data-i18n="min_5">5分</button>
+                    <button class="interval-button" data-value="10" data-i18n="min_10">10分</button>
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <h3 data-i18n="label_snooze_cnt">スヌーズ回数</h3>
+                <select id="snooze-count-picker">
+                    <option value="1" data-i18n="cnt_1">1回</option>
+                    <option value="2" data-i18n="cnt_2">2回</option>
+                    <option value="3" data-i18n="cnt_3">3回</option>
+                    <option value="4" data-i18n="cnt_4">4回</option>
+                    <option value="5" data-i18n="cnt_5">5回</option>
+                    <option value="6" data-i18n="cnt_6">6回</option>
+                    <option value="7" data-i18n="cnt_7">7回</option>
+                    <option value="8" data-i18n="cnt_8">8回</option>
+                    <option value="9" data-i18n="cnt_9">9回</option>
+                    <option value="10" selected data-i18n="cnt_10">10回</option>
+                </select>
+            </div>
+            
+            <div class="setting-group">
+                <h3 data-i18n="label_sound">アラーム音</h3>
+                <div class="sound-picker-group">
+                    <select id="editor-alarm-sound">
+                        <option value="sounds/alarm_ai.mp3" data-i18n="sound_ai" selected>コズミック (初期設定)</option>
+                        <option value="sounds/alarm_nature.mp3" data-i18n="sound_nature">サンシャイン</option>
+                        <option value="sounds/alarm_marimba.mp3" data-i18n="sound_marimba">トロピカル</option>
+                        <option value="sounds/alarm_piano.mp3" data-i18n="sound_piano">エレガンス</option>
+                        <option value="sounds/alarm_orchestra.mp3" data-i18n="sound_orchestra">グローリー</option>
+                        <option value="sounds/alarm_8bit.mp3" data-i18n="sound_8bit">8ビット</option>
+                        <option value="sounds/alarm_cyber.mp3" data-i18n="sound_cyber">エマージェンシー</option>
+                        
+                        <option value="sounds/alarm.mp3" data-i18n="sound_def">スタンダード</option>
+                        <option value="sounds/alarm2.mp3" data-i18n="sound_2">モーニング</option>
+                        <option value="sounds/alarm3.mp3" data-i18n="sound_3">デジタル</option>
+                    </select> 
+                    <button id="preview-alarm-sound" class="control-button small" data-i18n="btn_preview">
+                        試聴
+                    </button>
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <h3 data-i18n="label_mission">ミッション (絶対に起きる)</h3>
+                <select id="mission-picker">
+                    <option value="none" data-i18n="opt_none">なし</option>
+                    <option value="calc" data-i18n="mis_calc">🧠 計算問題</option>
+                    <option value="shake" data-i18n="mis_shake">👋 シェイク</option>
+                    <option value="qr" data-i18n="mis_qr">📷 QRコード</option>
+                    <option value="color" data-i18n="mis_color">📸 カラーハント (色探し)</option>
+                    <option value="typing" data-i18n="mis_typing">⌨️ 名言タイピング</option>
+                    <option value="mash" data-i18n="mis_mash">🔴 連打ダッシュ</option>
+                    <option value="memory" data-i18n="mis_memory">💡 記憶力パネル</option>
+                </select>
+
+                <div id="calc-settings" class="setting-group-sub">
+                    <label for="calc-difficulty-picker" data-i18n="label_difficulty">難易度</label>
+                    <select id="calc-difficulty-picker">
+                        <option value="very_easy" data-i18n="diff_veasy">とても簡単</option>
+                        <option value="easy" data-i18n="diff_easy">簡単</option>
+                        <option value="medium" data-i18n="diff_normal">普通</option>
+                        <option value="slightly_hard" data-i18n="diff_shard">少し難しい</option>
+                        <option value="hard" data-i18n="diff_hard">難しい</option>
+                        <option value="very_hard" data-i18n="diff_vhard">とても難しい</option>
+                    </select>
+                </div>
+                
+                <div id="shake-settings" class="setting-group-sub">
+                    <label for="shake-count-picker" data-i18n="label_shake_range">回数 (15〜50回)</label>
+                    <div class="range-slider-group">
+                        <input type="range" id="shake-count-picker" min="15" max="50" value="30" step="1">
+                        <span id="shake-count-value-display">30</span>
+                    </div>
+                </div>
+
+                <div id="mash-settings" class="setting-group-sub">
+                    <label for="mash-count-picker" data-i18n="label_mash_range">連打数 (30〜100回)</label>
+                    <div class="range-slider-group">
+                        <input type="range" id="mash-count-picker" min="30" max="100" value="50" step="10">
+                        <span id="mash-count-value-display">50</span>
+                    </div>
+                </div>
+                
+                <button id="register-qr-button" class="control-button register-qr" data-i18n="btn_reg_qr">
+                    QRコードを登録
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="memo-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>睡眠メモ</h2>
+
+            <p>睡眠の質 (0=最低, 5=最高)</p>
+            <div class="star-rating-input" data-rating="0">
+                <span class="star" data-value="1">★</span>
+                <span class="star" data-value="2">★</span>
+                <span class="star" data-value="3">★</span>
+                <span class="star" data-value="4">★</span>
+                <span class="star" data-value="5">★</span>
+            </div>
+
+            <p>今回の睡眠についてメモを残せます。</p>
+            <textarea id="memo-textarea" class="memo-textarea" rows="4" placeholder="（例）途中で目が覚めた、よく眠れた など"></textarea>
+            <div class="modal-buttons">
+                <button id="memo-skip-button" class="control-button cancel">
+                    スキップ
+                </button>
+                <button id="memo-save-button" class="control-button save">
+                    保存して終了
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="calendar-detail-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2 id="calendar-detail-date">2025年 11月 17日</h2>
+            <div id="calendar-detail-list" class="calendar-detail-list">
+                </div>
+            <div class="modal-buttons">
+                <button id="calendar-detail-close" class="control-button cancel">
+                    閉じる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="report-modal" class="modal-overlay">
+        <div class="modal-content report-content">
+            <h2 id="report-title">11月のレポート</h2>
+            <div class="report-card">
+                <div class="report-item">
+                    <span class="report-label">平均睡眠時間</span>
+                    <span id="report-avg-time" class="report-value">7.5h</span>
+                </div>
+                <div class="report-item">
+                    <span class="report-label">平均効率</span>
+                    <span id="report-avg-efficiency" class="report-value">92%</span>
+                </div>
+                <div class="report-item">
+                    <span class="report-label">平均の質</span>
+                    <span id="report-avg-quality" class="report-value">4.2 <span style="color:#FFD700;">★</span></span>
+                </div>
+                <hr class="divider">
+                <div class="report-item">
+                    <span class="report-label">ベストBGM 🎵</span>
+                    <span id="report-best-bgm" class="report-value small-text">森のささやき</span>
+                </div>
+                <div class="report-item">
+                    <span class="report-label">ベスト曜日 📅</span>
+                    <span id="report-best-day" class="report-value">金曜日</span>
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button id="report-close-button" class="control-button save">
+                    閉じる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1/dist/jsQR.min.js"></script>
+    
+    <script src="script.js?v=28.1"></script>
+    <script src="analysis.js?v=28.1"></script>
+
+    <script>
+        // --- HTTPS強制リダイレクト (localhost/127.0.0.1 は除外) ---
+        if (location.protocol === 'http:' && 
+            location.hostname !== 'localhost' && 
+            location.hostname !== '127.0.0.1') {
+            location.replace(location.href.replace(/^http:/, 'https:'));
+        }
+
+        // --- ServiceWorker登録 ---
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(registration => {
+                        console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                    })
+                    .catch(err => {
+                        console.log('ServiceWorker registration failed: ', err);
+                    });
+            });
+        }
+    </script>
+    
+</body>
+</html>
